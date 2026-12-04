@@ -3,16 +3,18 @@ use aoc::*;
 const ILLEGIBLE_COLOR: u8 = b'?';
 
 fn fits(bar_code: &str, k: usize) -> bool {
-    let mut seen: Vec<Option<u8>> = vec![None; k];
-    for (i, c) in bar_code.bytes().enumerate() {
-        if c != ILLEGIBLE_COLOR {
-            let r = i % k;
+    let bytes = bar_code.as_bytes();
 
-            match seen[r] {
-                None => seen[r] = Some(c),
-                Some(x) if x != c => return false,
-                Some(_) => {}
-            }
+    for (&a, &b) in bytes.iter().zip(&bytes[k..]) {
+        if a != b && a != ILLEGIBLE_COLOR && b != ILLEGIBLE_COLOR {
+            return false;
+        }
+    }
+
+    for r in 0..k {
+        let mut known = bytes[r..].iter().step_by(k).filter(|&&c| c != ILLEGIBLE_COLOR);
+        if !known.all_equal() {
+            return false;
         }
     }
     true
