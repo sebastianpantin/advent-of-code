@@ -1,32 +1,49 @@
 use aoc::*;
-use std::collections::HashSet;
 
 enum Button {
-    Append(String),
+    Append { value: u64, scale: u64 },
     Mul(u64),
     Div(u64),
-    Replace(String, String),
+    Replace { from: u64, to: u64 },
     Oct,
     Bksp,
 }
 
+fn map_digits(v: u64, base: u64, digit: impl Fn(u64) -> u64) -> u64 {
+    if v == 0 {
+        return digit(0);
+    }
+    let (mut rest, mut out, mut place) = (v, 0, 1);
+    while rest > 0 {
+        out += place * digit(rest % base);
+        place *= 10;
+        rest /= base;
+    }
+    out
+}
+
 impl Button {
     fn press(&self, v: u64) -> u64 {
-        match self {
-            Button::Append(a) => {
+        match *self {
+            Button::Append { value, scale } => {
                 if v == 0 {
-                    a.parse().unwrap()
+                    value
                 } else {
-                    format!("{v}{a}").parse().unwrap()
+                    v * scale + value
                 }
             }
             Button::Mul(a) => v * a,
             Button::Div(a) => v / a,
-            Button::Replace(a, b) => v.to_string().replace(a.as_str(), b).parse().unwrap(),
-            Button::Oct => format!("{v:o}").parse().unwrap(),
+            Button::Replace { from, to } => map_digits(v, 10, |d| if d == from { to } else { d }),
+            Button::Oct => map_digits(v, 8, |d| d),
             Button::Bksp => v / 10,
         }
     }
+}
+
+fn digit(text: &str) -> u64 {
+    assert_eq!(text.len(), 1);
+    text.parse().unwrap()
 }
 
 fn parse(input: &str) -> Vec<Button> {
@@ -42,27 +59,29 @@ fn parse(input: &str) -> Vec<Button> {
                 Button::Mul(a.parse().unwrap())
             } else if let Some(a) = b.strip_prefix('/') {
                 Button::Div(a.parse().unwrap())
-            } else if let Some((a, c)) = b.split_once("->") {
-                Button::Replace(a.to_string(), c.to_string())
+            } else if let Some((from, to)) = b.split_once("->") {
+                Button::Replace {
+                    from: digit(from),
+                    to: digit(to),
+                }
             } else {
-                Button::Append(b.to_string())
+                Button::Append {
+                    value: b.parse().unwrap(),
+                    scale: 10u64.pow(b.len() as u32),
+                }
             }
         })
         .collect()
 }
 
-fn reachable(buttons: &[Button], max_presses: usize, max_value: u64) -> HashSet<u64> {
-    let mut seen = HashSet::from([0]);
+fn reachable(buttons: &[Button], max_presses: usize) -> FxHashSet<u64> {
+    let mut seen = FxHashSet::from_iter([0]);
     let mut frontier = vec![0];
     for _ in 0..max_presses {
-        if frontier.is_empty() {
-            break;
-        }
         let mut next = Vec::new();
         for &v in &frontier {
             for b in buttons {
                 let w = b.press(v);
-                let w = if w > max_value { v } else { w };
                 if seen.insert(w) {
                     next.push(w);
                 }
@@ -73,12 +92,28 @@ fn reachable(buttons: &[Button], max_presses: usize, max_value: u64) -> HashSet<
     seen
 }
 
+fn reachable_below(buttons: &[Button], limit: u64) -> Vec<u64> {
+    let mut seen = vec![false; limit as usize];
+    seen[0] = true;
+    let mut stack = vec![0];
+    while let Some(v) = stack.pop() {
+        for b in buttons {
+            let w = b.press(v);
+            if w < limit && !seen[w as usize] {
+                seen[w as usize] = true;
+                stack.push(w);
+            }
+        }
+    }
+    (0..limit).filter(|&v| seen[v as usize]).collect()
+}
+
 fn part1(input: &str) -> u64 {
-    reachable(&parse(input), 3, u64::MAX).iter().sum()
+    reachable(&parse(input), 3).iter().sum()
 }
 
 fn part2(input: &str) -> u64 {
-    reachable(&parse(input), usize::MAX, 9999).iter().sum()
+    reachable_below(&parse(input), 10_000).iter().sum()
 }
 
 fn main() {
