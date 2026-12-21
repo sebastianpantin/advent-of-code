@@ -1,6 +1,6 @@
 use aoc::*;
 
-const PATTERN: &[u8] = b"roygbv";
+const PATTERN: &[u8; 6] = b"roygbv";
 const N: usize = PATTERN.len();
 
 fn colour(c: u8) -> Option<usize> {
@@ -24,17 +24,18 @@ fn part1(input: &str) -> usize {
 }
 
 fn part2(input: &str) -> usize {
-    let mut left = [0usize; N];
+    let mut byte_counts = [0usize; 256];
     for c in input.trim().bytes() {
-        left[colour(c).expect("unknown colour")] += 1;
+        byte_counts[c as usize] += 1;
     }
+    let mut left = PATTERN.map(|c| byte_counts[c as usize]);
     let (mut cur, mut dist) = (0, 0);
     while let Some(nxt) = (0..N)
         .filter(|&c| left[c] > 0)
         .max_by_key(|&c| step(cur, c))
     {
-        dist += step(cur, nxt);
-        left[nxt] -= 1;
+        dist += step(cur, nxt) + N * (left[nxt] - 1);
+        left[nxt] = 0;
         cur = nxt;
     }
     dist
