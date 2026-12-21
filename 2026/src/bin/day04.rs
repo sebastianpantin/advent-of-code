@@ -12,7 +12,10 @@ fn fits(bar_code: &str, k: usize) -> bool {
     }
 
     for r in 0..k {
-        let mut known = bytes[r..].iter().step_by(k).filter(|&&c| c != ILLEGIBLE_COLOR);
+        let mut known = bytes[r..]
+            .iter()
+            .step_by(k)
+            .filter(|&&c| c != ILLEGIBLE_COLOR);
         if !known.all_equal() {
             return false;
         }

@@ -94,7 +94,11 @@ fn layout(wires: &FxHashMap<u64, Vec<u64>>) -> FxHashMap<u64, Point> {
 
     rows.iter()
         .enumerate()
-        .flat_map(|(r, row)| row.iter().enumerate().map(move |(c, &l)| (l, (r as i64, c as i64))))
+        .flat_map(|(r, row)| {
+            row.iter()
+                .enumerate()
+                .map(move |(c, &l)| (l, (r as i64, c as i64)))
+        })
         .collect()
 }
 

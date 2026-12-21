@@ -29,7 +29,10 @@ fn part2(input: &str) -> usize {
         left[colour(c).expect("unknown colour")] += 1;
     }
     let (mut cur, mut dist) = (0, 0);
-    while let Some(nxt) = (0..N).filter(|&c| left[c] > 0).max_by_key(|&c| step(cur, c)) {
+    while let Some(nxt) = (0..N)
+        .filter(|&c| left[c] > 0)
+        .max_by_key(|&c| step(cur, c))
+    {
         dist += step(cur, nxt);
         left[nxt] -= 1;
         cur = nxt;
