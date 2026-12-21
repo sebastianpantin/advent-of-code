@@ -1,14 +1,18 @@
 use aoc::*;
 
 struct Wires {
-    neighbours: Vec<[usize; 4]>,
-    degree: Vec<usize>,
+    neighbours: Vec<[u16; 4]>,
+    degree: Vec<u8>,
     lights: Vec<usize>,
 }
 
 impl Wires {
     fn parse(input: &str) -> Self {
-        let mut pairs = Vec::new();
+        let mut wires = Wires {
+            neighbours: Vec::new(),
+            degree: Vec::new(),
+            lights: Vec::new(),
+        };
         let (mut light, mut number) = (0, 0);
         for byte in input.trim_end().bytes().chain([b'\n']) {
             match byte {
@@ -17,35 +21,34 @@ impl Wires {
                     number = 0;
                 }
                 b',' | b'\n' => {
-                    pairs.push((light, number));
+                    wires.connect(light, number);
+                    wires.connect(number, light);
                     number = 0;
                 }
                 digit => number = number * 10 + (digit - b'0') as usize,
             }
         }
-        let size = pairs.iter().map(|&(a, b)| a.max(b)).max().unwrap() + 1;
-        let mut wires = Wires {
-            neighbours: vec![[0; 4]; size],
-            degree: vec![0; size],
-            lights: Vec::new(),
-        };
-        for (a, b) in pairs {
-            wires.connect(a, b);
-            wires.connect(b, a);
-        }
-        wires.lights = (0..size).filter(|&l| wires.degree[l] > 0).collect();
+        wires.lights = (0..wires.degree.len())
+            .filter(|&l| wires.degree[l] > 0)
+            .collect();
         wires
     }
 
     fn connect(&mut self, from: usize, to: usize) {
-        if !self.of(from).contains(&to) {
-            self.neighbours[from][self.degree[from]] = to;
+        if from >= self.degree.len() {
+            self.neighbours.resize(from + 1, [0; 4]);
+            self.degree.resize(from + 1, 0);
+        }
+        if !self.of(from).any(|n| n == to) {
+            self.neighbours[from][self.degree[from] as usize] = u16::try_from(to).unwrap();
             self.degree[from] += 1;
         }
     }
 
-    fn of(&self, light: usize) -> &[usize] {
-        &self.neighbours[light][..self.degree[light]]
+    fn of(&self, light: usize) -> impl Iterator<Item = usize> + '_ {
+        self.neighbours[light][..self.degree[light] as usize]
+            .iter()
+            .map(|&n| n as usize)
     }
 
     fn on_border(&self, light: usize) -> bool {
@@ -61,7 +64,7 @@ fn distance_from_edge(wires: &Wires) -> Vec<usize> {
         queue.push_back(light);
     }
     while let Some(light) = queue.pop_front() {
-        for &next in wires.of(light) {
+        for next in wires.of(light) {
             if distance[next] == usize::MAX {
                 distance[next] = distance[light] + 1;
                 queue.push_back(next);
@@ -93,11 +96,7 @@ fn unplaced_neighbour(
     light: usize,
     keep: impl Fn(usize) -> bool,
 ) -> usize {
-    let mut candidates = wires
-        .of(light)
-        .iter()
-        .copied()
-        .filter(|&n| !placed[n] && keep(n));
+    let mut candidates = wires.of(light).filter(|&n| !placed[n] && keep(n));
     let found = candidates.next().unwrap();
     assert!(candidates.next().is_none());
     found
@@ -113,7 +112,7 @@ fn layout(wires: &Wires) -> Vec<Point> {
         .find(|&&l| wires.degree[l] == 2)
         .unwrap();
     let mut placed = vec![false; wires.degree.len()];
-    let mut top_row = vec![corner, wires.of(corner)[0]];
+    let mut top_row = vec![corner, wires.of(corner).next().unwrap()];
     for &l in &top_row {
         placed[l] = true;
     }
