@@ -1,26 +1,39 @@
 use aoc::*;
 
-fn value_counts(input: &str) -> HashMap<i64, usize> {
-    ints(input).into_iter().counts()
-}
+const LIMIT: usize = 1000;
 
-fn by_count((value, count): &(i64, usize)) -> (usize, i64) {
-    (*count, *value)
+fn value_counts(input: &str) -> Vec<(usize, i64)> {
+    let mut counts = [0usize; LIMIT];
+    let mut value = 0;
+    for byte in input.trim_end().bytes().chain([b'\n']) {
+        if byte == b'\n' {
+            counts[value] += 1;
+            value = 0;
+        } else {
+            value = value * 10 + (byte - b'0') as usize;
+        }
+    }
+    counts
+        .iter()
+        .enumerate()
+        .filter(|&(_, &count)| count > 0)
+        .map(|(value, &count)| (count, value as i64))
+        .collect()
 }
 
 fn part1(input: &str) -> i64 {
     value_counts(input)
         .into_iter()
-        .k_largest_by_key(3, by_count)
-        .map(|(value, _)| value)
+        .k_largest(3)
+        .map(|(_, value)| value)
         .product()
 }
 
 fn part2(input: &str) -> i64 {
     value_counts(input)
         .into_iter()
-        .k_smallest_by_key(3, by_count)
-        .map(|(value, _)| value)
+        .k_smallest(3)
+        .map(|(_, value)| value)
         .product()
 }
 
