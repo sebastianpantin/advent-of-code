@@ -1,7 +1,7 @@
 use aoc::*;
 use std::ops::{Add, Div, Mul, Sub};
 
-fn greatest_common_divisor(a: i128, b: i128) -> i128 {
+fn greatest_common_divisor(a: i64, b: i64) -> i64 {
     if b == 0 {
         a.abs()
     } else {
@@ -9,14 +9,22 @@ fn greatest_common_divisor(a: i128, b: i128) -> i128 {
     }
 }
 
+fn times(a: i64, b: i64) -> i64 {
+    a.checked_mul(b).expect("fraction overflow")
+}
+
+fn plus(a: i64, b: i64) -> i64 {
+    a.checked_add(b).expect("fraction overflow")
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Fraction {
-    top: i128,
-    bottom: i128,
+    top: i64,
+    bottom: i64,
 }
 
 impl Fraction {
-    fn new(top: i128, bottom: i128) -> Self {
+    fn new(top: i64, bottom: i64) -> Self {
         let divisor = greatest_common_divisor(top, bottom) * bottom.signum();
         Fraction {
             top: top / divisor,
@@ -25,7 +33,7 @@ impl Fraction {
     }
 
     fn whole(n: i64) -> Self {
-        Fraction::new(n as i128, 1)
+        Fraction::new(n, 1)
     }
 
     fn is_zero(self) -> bool {
@@ -34,7 +42,11 @@ impl Fraction {
 
     fn to_whole(self) -> i64 {
         assert_eq!(self.bottom, 1);
-        self.top as i64
+        self.top
+    }
+
+    fn negate(self) -> Self {
+        Fraction::new(-self.top, self.bottom)
     }
 }
 
@@ -42,8 +54,8 @@ impl Add for Fraction {
     type Output = Fraction;
     fn add(self, other: Fraction) -> Fraction {
         Fraction::new(
-            self.top * other.bottom + other.top * self.bottom,
-            self.bottom * other.bottom,
+            plus(times(self.top, other.bottom), times(other.top, self.bottom)),
+            times(self.bottom, other.bottom),
         )
     }
 }
@@ -51,24 +63,21 @@ impl Add for Fraction {
 impl Sub for Fraction {
     type Output = Fraction;
     fn sub(self, other: Fraction) -> Fraction {
-        Fraction::new(
-            self.top * other.bottom - other.top * self.bottom,
-            self.bottom * other.bottom,
-        )
+        self + other.negate()
     }
 }
 
 impl Mul for Fraction {
     type Output = Fraction;
     fn mul(self, other: Fraction) -> Fraction {
-        Fraction::new(self.top * other.top, self.bottom * other.bottom)
+        Fraction::new(times(self.top, other.top), times(self.bottom, other.bottom))
     }
 }
 
 impl Div for Fraction {
     type Output = Fraction;
     fn div(self, other: Fraction) -> Fraction {
-        Fraction::new(self.top * other.bottom, self.bottom * other.top)
+        Fraction::new(times(self.top, other.bottom), times(self.bottom, other.top))
     }
 }
 
@@ -142,24 +151,29 @@ fn parse(input: &str) -> Vec<Equation<'_>> {
         .collect()
 }
 
+fn eliminate_solved<'a>(
+    equation: &mut Equation<'a>,
+    solved: &FxHashMap<&'a str, Equation<'a>>,
+    keep: &str,
+) {
+    while let Some((&name, &weight)) = equation
+        .terms
+        .iter()
+        .find(|&(&n, _)| n != keep && solved.contains_key(n))
+    {
+        equation.subtract(weight, &solved[name]);
+    }
+}
+
 fn solve<'a>(equations: Vec<Equation<'a>>) -> FxHashMap<&'a str, Equation<'a>> {
     let mut solved: FxHashMap<&str, Equation> = FxHashMap::default();
     for mut equation in equations {
-        while let Some((&name, &weight)) =
-            equation.terms.iter().find(|(n, _)| solved.contains_key(*n))
-        {
-            equation.subtract(weight, &solved[name]);
-        }
+        eliminate_solved(&mut equation, &solved, "");
         let Some(&name) = equation.terms.keys().next() else {
             assert!(equation.x.is_zero() && equation.y.is_zero());
             continue;
         };
         equation.scale_to_one(name);
-        for other in solved.values_mut() {
-            if let Some(&weight) = other.terms.get(name) {
-                other.subtract(weight, &equation);
-            }
-        }
         solved.insert(name, equation);
     }
     solved
@@ -167,7 +181,8 @@ fn solve<'a>(equations: Vec<Equation<'a>>) -> FxHashMap<&'a str, Equation<'a>> {
 
 fn location(input: &str, name: &str) -> String {
     let solved = solve(parse(input));
-    let equation = &solved[name];
+    let mut equation = solved[name].clone();
+    eliminate_solved(&mut equation, &solved, name);
     assert_eq!(equation.terms.len(), 1);
     format!("{},{}", equation.x.to_whole(), equation.y.to_whole())
 }
